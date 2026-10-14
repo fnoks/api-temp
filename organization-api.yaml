@@ -1,0 +1,654 @@
+openapi: 3.0.3
+info:
+  title: H5P Organization API
+  description: >-
+    Organization-scoped API for listing and creating H5P content, folders, and users.
+    All routes are served under the organization tenant domain and require the
+    organization API key and secret headers. Only one request may be active per
+    API key at a time. An active request holds the key for up to five seconds;
+    concurrent requests receive a 429 response.
+  version: 1.0.0
+servers:
+  - url: https://{tenant}.h5p.com/api
+    variables:
+      tenant:
+        default: demo
+        description: Organization subdomain.
+security:
+  - OrganizationApiKeyAuth: []
+    OrganizationApiSecretAuth: []
+paths:
+  /h5ps:
+    get:
+      summary: List H5P content
+      tags:
+        - H5P
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+          description: Page number for paginated results.
+        - in: query
+          name: updated-after
+          schema:
+            $ref: '#/components/schemas/Timestamp'
+          description: Only include records updated after this timestamp.
+        - in: query
+          name: created-after
+          schema:
+            $ref: '#/components/schemas/Timestamp'
+          description: Only include records created after this timestamp.
+      responses:
+        '200':
+          description: Paginated H5P list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedContentList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      summary: Create H5P content
+      tags:
+        - H5P
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateH5PRequest'
+      responses:
+        '201':
+          description: H5P created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateH5PResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /h5ps/{h5pId}:
+    get:
+      summary: Get a single H5P item
+      tags:
+        - H5P
+      parameters:
+        - in: path
+          name: h5pId
+          required: true
+          schema:
+            type: string
+          description: H5P content ID.
+        - in: query
+          name: expanded
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: Include expanded metadata, library details, parameters, and attached organization folders.
+      responses:
+        '200':
+          description: H5P details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/H5PDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /folders:
+    get:
+      summary: List folders
+      tags:
+        - Folder
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: updated-after
+          schema:
+            $ref: '#/components/schemas/Timestamp'
+        - in: query
+          name: created-after
+          schema:
+            $ref: '#/components/schemas/Timestamp'
+      responses:
+        '200':
+          description: Paginated folders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedContentList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      summary: Create a folder
+      tags:
+        - Folder
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateFolderRequest'
+      responses:
+        '201':
+          description: Folder created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateFolderResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /folders/{folderId}:
+    get:
+      summary: Get a single folder
+      tags:
+        - Folder
+      parameters:
+        - in: path
+          name: folderId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Folder details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /users:
+    get:
+      summary: List users
+      tags:
+        - User
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: email
+          schema:
+            type: string
+            format: email
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [learner, author, super, admin]
+      responses:
+        '200':
+          description: Paginated users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      summary: Create a user
+      tags:
+        - User
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: User quota exceeded or forbidden operation.
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /users/{userId}:
+    get:
+      summary: Get a specific user
+      tags:
+        - User
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+components:
+  securitySchemes:
+    OrganizationApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Organization API key.
+    OrganizationApiSecretAuth:
+      type: apiKey
+      in: header
+      name: X-API-Secret
+      description: Secret matching the organization API key.
+  responses:
+    Unauthorized:
+      description: Authentication required or invalid API credentials.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: Another request using this API key is still active. Wait for it to complete before retrying.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          nullable: true
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          nullable: true
+      example:
+        error: Invalid API key or secret.
+
+    Role:
+      type: string
+      enum: [learner, author, super, admin]
+
+    Visibility:
+      type: string
+      enum: [unpublished, protected, public]
+
+    Locale:
+      type: string
+      enum: [en, fr, nl, es]
+
+    Timestamp:
+      type: string
+      format: date-time
+      description: >-
+        Date and time in `Y-m-d\TH:i:s` format, in UTC and without a timezone offset.
+      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$'
+      example: '2026-08-31T14:05:30'
+
+    CreateH5PRequest:
+      type: object
+      required:
+        - title
+        - owner
+        - library
+        - parameters
+      properties:
+        title:
+          type: string
+          description: H5P title. Used when creating inline H5P data.
+        owner:
+          type: integer
+          description: Owner user ID.
+        library:
+          type: string
+          description: H5P library string like "H5P.MultiChoice 1.16".
+        parameters:
+          type: string
+          description: JSON string containing H5P parameters. The structure of the parameters is directly determined by the semantics.json file of the H5P content type being used. While semantics.json acts as the blank template or schema defining what fields exist (e.g., text fields, dropdowns, booleans), the parameters holds the filled-in answers and configurations.
+        parent:
+          type: integer
+          nullable: true
+          description: Parent folder ID.
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        language:
+          type: string
+          description: Language code for metadata.
+        organization_folder_ids[]:
+          type: array
+          description: Organization folder IDs to attach the H5P to.
+          items:
+            type: integer
+      example:
+        owner: 42
+        parent: 10
+        visibility: public
+        title: Example H5P
+        library: H5P.MultiChoice 1.16
+        parameters: '{"question":"What is 2+2?","answers":[...]}'
+        language: en
+        organization_folder_ids[]:
+          - 1001
+          - 1002
+
+    CreateH5PResponse:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          description: Created H5P content ID.
+        uploads:
+          type: array
+          items:
+            $ref: '#/components/schemas/H5PUpload'
+      example:
+        id: "123"
+        uploads:
+          - file: content/image.png
+            url: https://example.com/upload
+            method: POST
+            fields:
+              key: orgs/1/organization/content/123/content/image.png
+
+    H5PUpload:
+      type: object
+      properties:
+        file:
+          type: string
+        url:
+          type: string
+        method:
+          type: string
+        maxSizeBytes:
+          type: integer
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+
+    H5PDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        parent:
+          type: string
+          nullable: true
+          description: Parent folder ID
+        owner:
+          type: string
+          nullable: true
+          description: Owner user ID.
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        type:
+          type: string
+          description: H5P Content type title (E.g. "Course Presentation").
+        last_modified_by:
+          type: string
+          nullable: true
+          description: The ID of the user last modifying
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        library:
+          type: object
+          properties:
+            name:
+              type: string
+            version:
+              type: object
+              properties:
+                major:
+                  type: integer
+                minor:
+                  type: integer
+        parameters:
+          type: object
+          additionalProperties: true
+        organization_folders:
+          type: array
+          items:
+            type: string
+          description: Organization folder IDs the H5P is attached to.
+
+    CreateFolderRequest:
+      type: object
+      required:
+        - title
+        - owner
+        - type
+      properties:
+        title:
+          type: string
+        owner:
+          type: integer
+        parent:
+          type: integer
+          nullable: true
+        type:
+          type: string
+          enum: [private, organization]
+      example:
+        title: Team folder
+        owner: 42
+        parent: 5
+        type: private
+
+    CreateFolderResponse:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+
+    FolderDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        parent:
+          type: string
+          nullable: true
+          description: ID of parent folder
+        owner:
+          type: string
+          nullable: true
+          description: Owner's user ID
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+
+    UserDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        locale:
+          $ref: '#/components/schemas/Locale'
+
+    CreateUserRequest:
+      type: object
+      required:
+        - first_name
+        - last_name
+        - email
+        - role
+      properties:
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        locale:
+          allOf:
+            - $ref: '#/components/schemas/Locale'
+            - nullable: true
+          default: en
+
+    PaginatedContentList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentListItem'
+        links:
+          type: object
+          properties:
+            first:
+              type: string
+              nullable: true
+            last:
+              type: string
+              nullable: true
+            prev:
+              type: string
+              nullable: true
+            next:
+              type: string
+              nullable: true
+        meta:
+          type: object
+          properties:
+            current_page:
+              type: integer
+            per_page:
+              type: integer
+            total:
+              type: integer
+            last_page:
+              type: integer
+
+    ContentListItem:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+
+    PaginatedUserList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserListItem'
+        links:
+          type: object
+          properties:
+            first:
+              type: string
+              nullable: true
+            last:
+              type: string
+              nullable: true
+            prev:
+              type: string
+              nullable: true
+            next:
+              type: string
+              nullable: true
+        meta:
+          type: object
+          properties:
+            current_page:
+              type: integer
+            per_page:
+              type: integer
+            total:
+              type: integer
+            last_page:
+              type: integer
+
+    UserListItem:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
