@@ -7,7 +7,7 @@ info:
     organization API key and secret headers. Only one request may be active per
     API key at a time. An active request holds the key for up to five seconds;
     concurrent requests receive a 429 response.
-  version: 1.0.0
+  version: 1.0.1
 servers:
   - url: https://{tenant}.h5p.com/api
     variables:
@@ -24,6 +24,7 @@ paths:
       tags:
         - H5P
       parameters:
+        - $ref: '#/components/parameters/IncludeArchived'
         - in: query
           name: page
           schema:
@@ -116,6 +117,7 @@ paths:
       tags:
         - Folder
       parameters:
+        - $ref: '#/components/parameters/IncludeArchived'
         - in: query
           name: page
           schema:
@@ -195,6 +197,7 @@ paths:
       tags:
         - User
       parameters:
+        - $ref: '#/components/parameters/IncludeArchived'
         - in: query
           name: page
           schema:
@@ -272,6 +275,15 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 components:
+  parameters:
+    IncludeArchived:
+      in: query
+      name: include-archived
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Include archived (soft-deleted) records alongside active records. Archived records are excluded when omitted or false.
   securitySchemes:
     OrganizationApiKeyAuth:
       type: apiKey
@@ -342,6 +354,16 @@ components:
       format: date-time
       description: >-
         Date and time in `Y-m-d\TH:i:s` format, in UTC and without a timezone offset.
+      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$'
+      example: '2026-08-31T14:05:30'
+
+    ArchivedTimestamp:
+      type: string
+      format: date-time
+      nullable: true
+      description: >-
+        Archive (soft-deletion) timestamp in `Y-m-d\TH:i:s` format, in UTC and
+        without a timezone offset. Null for active records.
       pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$'
       example: '2026-08-31T14:05:30'
 
@@ -447,6 +469,8 @@ components:
           $ref: '#/components/schemas/Timestamp'
         updated_at:
           $ref: '#/components/schemas/Timestamp'
+        archived_at:
+          $ref: '#/components/schemas/ArchivedTimestamp'
         type:
           type: string
           description: H5P Content type title (E.g. "Course Presentation").
@@ -527,6 +551,8 @@ components:
           $ref: '#/components/schemas/Timestamp'
         updated_at:
           $ref: '#/components/schemas/Timestamp'
+        archived_at:
+          $ref: '#/components/schemas/ArchivedTimestamp'
 
     UserDetail:
       type: object
@@ -544,6 +570,8 @@ components:
           $ref: '#/components/schemas/Role'
         locale:
           $ref: '#/components/schemas/Locale'
+        archived_at:
+          $ref: '#/components/schemas/ArchivedTimestamp'
 
     CreateUserRequest:
       type: object
